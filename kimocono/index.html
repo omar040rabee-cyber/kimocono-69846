@@ -1,0 +1,1277 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>نظام الحضور والانصراف</title>
+  <meta name="description" content="نظام متطور لتسجيل حضور وانصراف الموظفين بالبث المباشر للكاميرا والتوقيت الدقيق." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&display=swap" rel="stylesheet" />
+
+<style>
+/* ===================================================
+   DESIGN SYSTEM
+=================================================== */
+:root {
+  --primary:#6C63FF; --primary-d:#5A52D5; --primary-bg:rgba(108,99,255,.12);
+  --success:#2DD4BF; --success-d:#0D9488;
+  --danger:#F87171;  --danger-d:#DC2626;
+  --warn:#FBBF24;    --info:#60A5FA;
+  --bg:#0F0F1A; --card:#1A1A2E; --elevated:#16213E;
+  --border:rgba(108,99,255,.22);
+  --t1:#F1F5F9; --t2:#94A3B8; --t3:#64748B;
+  --font:'Cairo',sans-serif;
+  --r:14px; --rf:9999px;
+  --tr:all .28s cubic-bezier(.4,0,.2,1);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{direction:rtl;scroll-behavior:smooth}
+body{font-family:var(--font);background:var(--bg);color:var(--t1);min-height:100vh;overflow-x:hidden}
+body::before{
+  content:'';position:fixed;top:-40%;right:-40%;width:80%;height:80%;
+  background:radial-gradient(ellipse,rgba(108,99,255,.07) 0%,transparent 70%);
+  animation:orb 10s ease-in-out infinite alternate;pointer-events:none;z-index:0
+}
+@keyframes orb{from{transform:scale(1)}to{transform:scale(1.4) rotate(20deg)}}
+.z1{position:relative;z-index:1}
+
+/* scrollbar */
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--primary);border-radius:3px}
+
+/* ===================================================
+   PAGES — only one visible at a time
+=================================================== */
+.page{display:none;min-height:100vh}
+.page.show{display:block}
+#login-page.show{display:flex;align-items:center;justify-content:center;padding:2rem}
+
+/* ===================================================
+   LOGIN CARD
+=================================================== */
+.login-card{
+  width:100%;max-width:450px;
+  background:var(--card);border:1px solid var(--border);
+  border-radius:22px;padding:2.25rem;
+  animation:fadeUp .5s ease;
+}
+@keyframes fadeUp{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:translateY(0)}}
+.login-head{text-align:center;margin-bottom:2rem}
+.login-icon{
+  width:78px;height:78px;
+  background:linear-gradient(135deg,var(--primary),#FF6584);
+  border-radius:20px;display:flex;align-items:center;justify-content:center;
+  font-size:2.4rem;margin:0 auto 1.1rem;
+  box-shadow:0 8px 28px rgba(108,99,255,.4);
+  animation:float 3s ease-in-out infinite
+}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+.login-title{font-size:1.8rem;font-weight:900}
+.login-sub{color:var(--t2);font-size:.93rem;margin-top:.4rem}
+
+/* ===================================================
+   LAYOUT — Admin Dashboard
+=================================================== */
+#admin-page.show{display:grid;grid-template-columns:250px 1fr}
+@media(max-width:900px){
+  #admin-page.show{grid-template-columns:1fr}
+  .sidebar{display:none}
+}
+
+/* ===================================================
+   SIDEBAR
+=================================================== */
+.sidebar{
+  background:var(--elevated);border-left:1px solid var(--border);
+  display:flex;flex-direction:column;padding:1.5rem 1.25rem;gap:1.5rem;
+  position:sticky;top:0;height:100vh;overflow-y:auto
+}
+.sb-brand{display:flex;align-items:center;gap:.75rem;padding-bottom:1.25rem;border-bottom:1px solid var(--border)}
+.sb-logo{width:42px;height:42px;background:linear-gradient(135deg,var(--primary),#FF6584);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.3rem}
+.sb-title{font-size:1rem;font-weight:800}
+.sb-sub{font-size:.75rem;color:var(--t3)}
+.sb-nav{display:flex;flex-direction:column;gap:.4rem}
+.nav-btn{
+  display:flex;align-items:center;gap:.7rem;
+  padding:.7rem 1rem;border-radius:10px;
+  color:var(--t2);font-weight:600;font-size:.95rem;
+  cursor:pointer;border:1px solid transparent;
+  transition:var(--tr);background:transparent;
+  font-family:var(--font);text-align:right;width:100%
+}
+.nav-btn:hover,.nav-btn.active{background:var(--primary-bg);color:var(--t1);border-color:var(--border)}
+.nav-btn.active{color:var(--primary)}
+.sb-footer{margin-top:auto}
+.admin-info-box{
+  background:var(--primary-bg);border:1px solid rgba(108,99,255,.25);
+  border-radius:12px;padding:1rem;margin-bottom:1rem
+}
+.ai-label{font-size:.75rem;color:var(--t3);margin-bottom:.2rem}
+.ai-val{font-weight:800;color:var(--primary);font-size:.9rem}
+
+/* ===================================================
+   MAIN AREA
+=================================================== */
+.main{display:flex;flex-direction:column;overflow:hidden;min-height:100vh}
+
+/* topbar */
+.topbar{
+  background:rgba(26,26,46,.88);backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--border);
+  padding:.9rem 2rem;
+  display:flex;align-items:center;justify-content:space-between;gap:1rem;
+  position:sticky;top:0;z-index:100;flex-wrap:wrap
+}
+.topbar-title{font-size:1.2rem;font-weight:800}
+.topbar-right{display:flex;align-items:center;gap:.75rem}
+
+/* stats */
+.stats-row{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+  gap:1.1rem;padding:1.5rem 2rem
+}
+.stat-card{
+  background:var(--card);border:1px solid var(--border);
+  border-radius:16px;padding:1.3rem 1.1rem;
+  display:flex;align-items:center;gap:1rem;
+  transition:var(--tr);animation:fadeScale .4s ease both
+}
+@keyframes fadeScale{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:scale(1)}}
+.stat-card:hover{transform:translateY(-3px);box-shadow:0 16px 40px rgba(0,0,0,.4);border-color:rgba(108,99,255,.38)}
+.stat-ico{width:50px;height:50px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.4rem;flex-shrink:0}
+.ico-a{background:rgba(108,99,255,.15)} .ico-b{background:rgba(251,191,36,.15)}
+.ico-c{background:rgba(96,165,250,.15)}  .ico-d{background:rgba(45,212,191,.15)}
+.stat-val{font-size:1.85rem;font-weight:900;line-height:1}
+.stat-lbl{font-size:.8rem;color:var(--t2);margin-top:.2rem}
+
+/* sections / tabs */
+.section{display:none;padding:0 2rem 2rem}
+.section.active{display:block}
+.sec-head{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:1.4rem;flex-wrap:wrap;gap:1rem;padding-top:1.5rem
+}
+.sec-title{font-size:1.15rem;font-weight:800;display:flex;align-items:center;gap:.5rem}
+.results-tag{background:var(--primary-bg);border-radius:var(--rf);padding:.28rem .8rem;font-size:.82rem;color:var(--t2)}
+
+/* ===================================================
+   EMPLOYEE PAGE
+=================================================== */
+#emp-page.show{display:block}
+.emp-header{
+  background:rgba(26,26,46,.88);backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--border);padding:1rem 1.5rem;
+  display:flex;align-items:center;justify-content:space-between;
+  position:sticky;top:0;z-index:100
+}
+.brand{display:flex;align-items:center;gap:.75rem}
+.brand-logo{width:42px;height:42px;background:linear-gradient(135deg,var(--primary),#FF6584);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.3rem}
+.brand-name{font-size:1.2rem;font-weight:900;background:linear-gradient(135deg,var(--primary),#FF6584);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.emp-body{max-width:860px;margin:0 auto;padding:1.5rem}
+
+/* welcome bar */
+.welcome-bar{
+  background:linear-gradient(135deg,rgba(108,99,255,.14),rgba(255,101,132,.09));
+  border:1px solid var(--border);border-radius:18px;
+  padding:1.5rem 2rem;margin-bottom:1.5rem;
+  display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap
+}
+.welcome-name{font-size:1.35rem;font-weight:900}
+.welcome-date{color:var(--t2);font-size:.88rem;margin-top:.2rem}
+.status-pill{
+  background:rgba(108,99,255,.1);border:1px solid var(--border);
+  border-radius:var(--rf);padding:.5rem 1.2rem;
+  font-size:.88rem;font-weight:700;white-space:nowrap
+}
+
+/* attendance grid */
+.att-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-bottom:1.5rem}
+@media(max-width:600px){.att-grid{grid-template-columns:1fr}}
+.att-card{
+  background:var(--card);border:1px solid var(--border);
+  border-radius:18px;padding:1.75rem;
+  display:flex;flex-direction:column;gap:1.25rem;transition:var(--tr);
+  text-align:center;
+}
+.att-card:hover{border-color:rgba(108,99,255,.4);transform:translateY(-3px);box-shadow:0 20px 50px rgba(0,0,0,.4)}
+.att-title{font-size:1.05rem;font-weight:700;display:flex;align-items:center;justify-content:center;gap:.5rem}
+
+.camera-preview-box {
+  width: 100%; aspect-ratio: 4/3; background: #000;
+  border-radius: 12px; border: 2px dashed var(--border);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 3rem; color: var(--t3); position: relative; overflow: hidden;
+}
+.camera-preview-box img {
+  width: 100%; height: 100%; object-fit: cover; display: none;
+}
+
+/* ===================================================
+   BUTTONS
+=================================================== */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:.45rem;
+  padding:.78rem 1.6rem;border:none;border-radius:var(--rf);
+  font-family:var(--font);font-size:.95rem;font-weight:700;
+  cursor:pointer;transition:var(--tr);white-space:nowrap;
+  position:relative;overflow:hidden
+}
+.btn::after{content:'';position:absolute;inset:0;background:#fff;opacity:0;transition:opacity .2s}
+.btn:hover::after{opacity:.07} .btn:active::after{opacity:.14}
+.btn-primary{background:linear-gradient(135deg,var(--primary),var(--primary-d));color:#fff;box-shadow:0 4px 14px rgba(108,99,255,.4)}
+.btn-primary:hover{box-shadow:0 6px 22px rgba(108,99,255,.6);transform:translateY(-2px)}
+.btn-success{background:linear-gradient(135deg,var(--success),var(--success-d));color:#fff;box-shadow:0 4px 14px rgba(45,212,191,.35)}
+.btn-success:hover{box-shadow:0 6px 22px rgba(45,212,191,.55);transform:translateY(-2px)}
+.btn-danger{background:linear-gradient(135deg,var(--danger),var(--danger-d));color:#fff;box-shadow:0 4px 14px rgba(248,113,113,.35)}
+.btn-danger:hover{box-shadow:0 6px 22px rgba(248,113,113,.55);transform:translateY(-2px)}
+.btn-ghost{background:transparent;color:var(--t2);border:1px solid var(--border)}
+.btn-ghost:hover{background:var(--primary-bg);color:var(--t1);border-color:var(--primary)}
+.btn-sm{padding:.5rem 1.1rem;font-size:.85rem}
+.btn-full{width:100%}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none!important;box-shadow:none!important}
+
+/* ===================================================
+   FORMS
+=================================================== */
+.form-group{margin-bottom:1.2rem}
+.form-label{display:block;font-size:.88rem;font-weight:600;color:var(--t2);margin-bottom:.45rem}
+.form-input,.form-select{
+  width:100%;padding:.8rem 1.1rem;
+  background:rgba(255,255,255,.05);border:1px solid var(--border);
+  border-radius:var(--r);color:var(--t1);font-family:var(--font);font-size:.95rem;
+  transition:var(--tr);outline:none
+}
+.form-input:focus,.form-select:focus{border-color:var(--primary);background:rgba(108,99,255,.06);box-shadow:0 0 0 3px rgba(108,99,255,.15)}
+.form-input::placeholder{color:var(--t3)}
+.form-select option{background:var(--card)}
+.fg2{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+@media(max-width:580px){.fg2{grid-template-columns:1fr}}
+
+/* ===================================================
+   MESSAGES
+=================================================== */
+.msg{
+  padding:.88rem 1.2rem;border-radius:var(--r);
+  font-weight:600;display:none;margin:.75rem 0;
+  animation:slideIn .3s ease;
+  text-align:right;
+}
+@keyframes slideIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+.msg-success{background:rgba(45,212,191,.14);border:1px solid var(--success);color:var(--success)}
+.msg-error{background:rgba(248,113,113,.14);border:1px solid var(--danger);color:var(--danger)}
+.msg-info{background:rgba(96,165,250,.14);border:1px solid var(--info);color:var(--info)}
+
+/* ===================================================
+   BADGES
+=================================================== */
+.badge{display:inline-flex;align-items:center;gap:.3rem;padding:.28rem .7rem;border-radius:var(--rf);font-size:.78rem;font-weight:700}
+.b-driver{background:rgba(251,191,36,.15);color:var(--warn);border:1px solid rgba(251,191,36,.3)}
+.b-rep{background:rgba(96,165,250,.15);color:var(--info);border:1px solid rgba(96,165,250,.3)}
+.b-on{background:rgba(45,212,191,.15);color:var(--success);border:1px solid rgba(45,212,191,.3)}
+.b-off{background:rgba(248,113,113,.15);color:var(--danger);border:1px solid rgba(248,113,113,.3)}
+.b-in{background:rgba(45,212,191,.85);color:#fff}
+.b-out{background:rgba(248,113,113,.85);color:#fff}
+
+/* شارات التأخير والمبكر */
+.badge-early{background:rgba(45,212,191,0.15);color:var(--success);border:1px solid rgba(45,212,191,0.3);}
+.badge-late{background:rgba(248,113,113,0.15);color:var(--danger);border:1px solid rgba(248,113,113,0.3);}
+
+/* ===================================================
+   ATTENDANCE RECORDS (ADMIN)
+=================================================== */
+.filters-bar{display:flex;gap:.9rem;flex-wrap:wrap;align-items:flex-end;margin-bottom:1.25rem}
+.fg-filter{display:flex;flex-direction:column;gap:.35rem;flex:1;min-width:150px}
+.fg-label{font-size:.78rem;font-weight:600;color:var(--t3)}
+.f-select,.f-date{
+  padding:.65rem .9rem;background:var(--elevated);border:1px solid var(--border);
+  border-radius:10px;color:var(--t1);font-family:var(--font);font-size:.88rem;
+  outline:none;cursor:pointer;transition:var(--tr);width:100%
+}
+.f-select:focus,.f-date:focus{border-color:var(--primary);box-shadow:0 0 0 2px rgba(108,99,255,.15)}
+.f-select option{background:var(--card)}
+.f-date::-webkit-calendar-picker-indicator{filter:invert(1);cursor:pointer}
+
+.rec-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(265px,1fr));gap:1.1rem}
+.rec-card{
+  background:var(--card);border:1px solid var(--border);
+  border-radius:16px;overflow:hidden;transition:var(--tr);
+  animation:slideUp .4s ease both
+}
+@keyframes slideUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.rec-card:hover{transform:translateY(-5px);box-shadow:0 20px 50px rgba(0,0,0,.45),0 0 20px rgba(108,99,255,.15);border-color:rgba(108,99,255,.38)}
+.rec-img-wrap{position:relative;height:188px;overflow:hidden}
+.rec-img{width:100%;height:100%;object-fit:cover;cursor:pointer;transition:transform .4s ease}
+.rec-card:hover .rec-img{transform:scale(1.05)}
+.rec-type-badge{position:absolute;top:.6rem;right:.6rem;padding:.3rem .7rem;border-radius:var(--rf);font-size:.78rem;font-weight:700;backdrop-filter:blur(8px)}
+.rec-body{padding:1.1rem;display:flex;flex-direction:column;gap:.6rem}
+.rec-name{font-size:1rem;font-weight:700}
+.rec-meta{font-size:.82rem;color:var(--t2);display:flex;flex-direction:column;gap:0.35rem;}
+
+/* empty */
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.75rem;padding:4rem 2rem;text-align:center}
+.empty-ico{font-size:3.5rem;opacity:.35}
+.empty-title{font-size:1.1rem;font-weight:700;color:var(--t2)}
+.empty-sub{font-size:.88rem;color:var(--t3)}
+
+/* ===================================================
+   EMPLOYEES TABLE
+=================================================== */
+.tbl-wrap{overflow-x:auto;border-radius:14px;border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse}
+thead tr{background:rgba(108,99,255,.08)}
+th{padding:1rem 1.25rem;text-align:right;font-size:.85rem;font-weight:700;color:var(--t2);white-space:nowrap;border-bottom:1px solid var(--border)}
+td{padding:1rem 1.25rem;font-size:.9rem;border-bottom:1px solid rgba(108,99,255,.07);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr{transition:var(--tr)}
+tr:hover td{background:rgba(108,99,255,.05)}
+
+/* ===================================================
+   MODALS
+=================================================== */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.78);backdrop-filter:blur(6px);z-index:500;align-items:center;justify-content:center;padding:1.5rem}
+.overlay.open{display:flex}
+.modal-box{
+  background:var(--card);border:1px solid var(--border);
+  border-radius:22px;padding:2rem;width:100%;max-width:520px;
+  max-height:90vh;overflow-y:auto;
+  animation:popIn .3s cubic-bezier(.34,1.56,.64,1)
+}
+@keyframes popIn{from{opacity:0;transform:scale(.88)}to{opacity:1;transform:scale(1)}}
+.modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem}
+.modal-title{font-size:1.1rem;font-weight:800}
+.modal-x{background:rgba(255,255,255,.07);border:none;color:var(--t2);width:36px;height:36px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:1.1rem;transition:var(--tr);font-family:var(--font)}
+.modal-x:hover{background:rgba(248,113,113,.15);color:var(--danger)}
+
+/* image modal */
+#img-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.93);z-index:999;align-items:center;justify-content:center;flex-direction:column;gap:.75rem;padding:2rem}
+#img-modal.open{display:flex}
+#img-modal img{max-width:90vw;max-height:80vh;border-radius:14px;object-fit:contain}
+#img-modal-name{color:#fff;font-size:1rem;font-weight:700}
+.img-close{position:absolute;top:1.25rem;left:1.25rem;background:rgba(255,255,255,.1);border:none;color:#fff;width:44px;height:44px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:1.3rem;transition:var(--tr)}
+.img-close:hover{background:rgba(255,255,255,.22)}
+
+/* loader */
+#loader{display:none;position:fixed;inset:0;background:rgba(15,15,26,.85);backdrop-filter:blur(4px);z-index:800;align-items:center;justify-content:center;flex-direction:column;gap:1rem}
+.spinner{width:48px;height:48px;border:3px solid rgba(108,99,255,.2);border-top-color:var(--primary);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<!-- ================================================
+     PAGE 1: تسجيل الدخول الموحّد
+================================================= -->
+<div id="login-page" class="page show z1">
+  <div class="login-card">
+    <div class="login-head">
+      <div class="login-icon">⏰</div>
+      <h1 class="login-title">نظام الحضور والانصراف</h1>
+      <p class="login-sub">سجّل بياناتك للدخول</p>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="l-email">📧 البريد الإلكتروني</label>
+      <input id="l-email" type="email" class="form-input" placeholder="ahmed.ali@company.com" autocomplete="email" />
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="l-pass">🔒 كلمة المرور</label>
+      <input id="l-pass" type="password" class="form-input" placeholder="••••••••" autocomplete="current-password" />
+    </div>
+    <div id="login-msg" class="msg"></div>
+    <button id="login-btn" class="btn btn-primary btn-full">🔑 دخول</button>
+  </div>
+</div>
+
+<!-- ================================================
+     PAGE 2: صفحة الموظف
+================================================= -->
+<div id="emp-page" class="page z1">
+  <!-- Header -->
+  <header class="emp-header">
+    <div class="brand">
+      <div class="brand-logo">⏰</div>
+      <span class="brand-name">نظام الحضور</span>
+    </div>
+    <button id="emp-logout-btn" class="btn btn-ghost btn-sm">🚪 خروج</button>
+  </header>
+
+  <div class="emp-body">
+    <!-- Welcome -->
+    <div class="welcome-bar">
+      <div>
+        <div class="welcome-name">مرحباً، <span id="emp-name">...</span> 👋</div>
+        <div class="welcome-date">📅 <span id="today-date"></span></div>
+      </div>
+      <div id="today-status" class="status-pill">⏳ جاري الفحص...</div>
+    </div>
+
+    <!-- بطاقتا الحضور والانصراف -->
+    <div class="att-grid">
+      <!-- حضور -->
+      <div class="att-card">
+        <div class="att-title">🟢 تسجيل الحضور</div>
+        <div class="camera-preview-box" id="ci-cam-box">
+          📸
+          <img id="ci-prev-img" alt="معاينة" />
+        </div>
+        <div id="ci-msg" class="msg"></div>
+        <button id="ci-btn" class="btn btn-success btn-full">🟢 تسجيل حضور</button>
+      </div>
+
+      <!-- انصراف -->
+      <div class="att-card">
+        <div class="att-title">🔴 تسجيل الانصراف</div>
+        <div class="camera-preview-box" id="co-cam-box">
+          📸
+          <img id="co-prev-img" alt="معاينة" />
+        </div>
+        <div id="co-msg" class="msg"></div>
+        <button id="co-btn" class="btn btn-danger btn-full">🔴 تسجيل انصراف</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================================================
+     PAGE 3: لوحة تحكم الأدمين
+================================================= -->
+<div id="admin-page" class="page z1">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sb-brand">
+      <div class="sb-logo">⚙️</div>
+      <div>
+        <div class="sb-title">نظام الحضور</div>
+        <div class="sb-sub">لوحة التحكم</div>
+      </div>
+    </div>
+
+    <nav class="sb-nav">
+      <button class="nav-btn active" id="nav-btn-attendance" onclick="switchTab('attendance')">
+        <span>📋</span> سجلات الحضور
+      </button>
+      <button class="nav-btn" id="nav-btn-employees" onclick="switchTab('employees')">
+        <span>👥</span> إدارة الموظفين
+      </button>
+      <button class="nav-btn" id="nav-btn-settings" onclick="switchTab('settings')">
+        <span>⚙️</span> الإعدادات العامة
+      </button>
+    </nav>
+
+    <div class="sb-footer">
+      <div class="admin-info-box">
+        <div class="ai-label">تسجيل الدخول كـ</div>
+        <div class="ai-val">🛡️ المدير العام</div>
+      </div>
+      <button id="admin-logout-btn" class="btn btn-ghost btn-full">🚪 تسجيل الخروج</button>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <div class="main">
+
+    <!-- Topbar -->
+    <div class="topbar">
+      <div class="topbar-title" id="topbar-title">📋 سجلات الحضور والانصراف</div>
+      <div class="topbar-right">
+        <span style="font-size:.8rem;color:var(--t3)">آخر تحديث: <span id="last-upd">--:--</span></span>
+        <button class="btn btn-ghost btn-sm" id="refresh-btn">🔄 تحديث</button>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-row">
+      <div class="stat-card"><div class="stat-ico ico-a">📊</div><div><div class="stat-val" id="s-total">0</div><div class="stat-lbl">إجمالي الحضور اليوم</div></div></div>
+      <div class="stat-card"><div class="stat-ico ico-b">🚗</div><div><div class="stat-val" id="s-drv">0</div><div class="stat-lbl">السائقون</div></div></div>
+      <div class="stat-card"><div class="stat-ico ico-c">📋</div><div><div class="stat-val" id="s-rep">0</div><div class="stat-lbl">المندوبون</div></div></div>
+      <div class="stat-card"><div class="stat-ico ico-d">👥</div><div><div class="stat-val" id="s-emp">0</div><div class="stat-lbl">إجمالي الموظفين</div></div></div>
+    </div>
+
+    <!-- Tab: Attendance -->
+    <div id="tab-attendance" class="section active">
+      <div class="sec-head">
+        <div class="sec-title">📋 سجلات الحضور</div>
+        <span id="att-count" class="results-tag">0 سجل</span>
+      </div>
+
+      <div class="filters-bar">
+        <div class="fg-filter">
+          <div class="fg-label">الوظيفة</div>
+          <select id="f-role" class="f-select">
+            <option value="">🌐 الكل</option>
+            <option value="driver">🚗 سائق</option>
+            <option value="representative">📋 مندوب</option>
+          </select>
+        </div>
+        <div class="fg-filter">
+          <div class="fg-label">نوع السجل</div>
+          <select id="f-type" class="f-select">
+            <option value="">🌐 الكل</option>
+            <option value="check-in">🟢 حضور</option>
+            <option value="check-out">🔴 انصراف</option>
+          </select>
+        </div>
+        <div class="fg-filter">
+          <div class="fg-label">التاريخ</div>
+          <input type="date" id="f-date" class="f-date" />
+        </div>
+        <div class="fg-filter" style="max-width:120px">
+          <div class="fg-label">&nbsp;</div>
+          <button class="btn btn-ghost btn-sm" id="clear-f">✕ مسح</button>
+        </div>
+      </div>
+
+      <div id="msg-att" class="msg"></div>
+      <div id="rec-grid" class="rec-grid"></div>
+      <div id="att-empty" class="empty" style="display:none">
+        <div class="empty-ico">📭</div>
+        <div class="empty-title">لا توجد سجلات</div>
+        <div class="empty-sub">جرّب تغيير الفلتر أو التاريخ</div>
+      </div>
+    </div>
+
+    <!-- Tab: Employees -->
+    <div id="tab-employees" class="section">
+      <div class="sec-head">
+        <div class="sec-title">👥 إدارة الموظفين</div>
+        <button class="btn btn-primary btn-sm" id="open-add-modal">➕ إضافة موظف</button>
+      </div>
+
+      <div id="msg-emp" class="msg"></div>
+
+      <div class="tbl-wrap">
+        <table id="emp-table">
+          <thead>
+            <tr>
+              <th>#</th><th>الاسم</th><th>البريد</th>
+              <th>الوظيفة</th><th>الهاتف</th><th>الحالة</th><th>إجراء</th>
+            </tr>
+          </thead>
+          <tbody id="emp-tbody"></tbody>
+        </table>
+      </div>
+      <div id="emp-empty" class="empty" style="display:none">
+        <div class="empty-ico">👤</div>
+        <div class="empty-title">لا يوجد موظفون بعد</div>
+        <div class="empty-sub">اضغط "إضافة موظف" لإنشاء أول حساب</div>
+      </div>
+    </div>
+
+    <!-- Tab: Settings -->
+    <div id="tab-settings" class="section">
+      <div class="sec-head">
+        <div class="sec-title">⚙️ الإعدادات العامة</div>
+      </div>
+
+      <div class="card" style="max-width: 500px; margin: 0 auto 2rem;">
+        <div class="form-group">
+          <label class="form-label" for="set-start-time">⏰ وقت الحضور الرسمي (مثلاً 09:00)</label>
+          <input id="set-start-time" type="time" class="form-input" value="09:00" />
+        </div>
+        <div id="settings-msg" class="msg"></div>
+        <button id="save-settings-btn" class="btn btn-primary btn-full">💾 حفظ الإعدادات</button>
+      </div>
+    </div>
+
+  </div><!-- /main -->
+</div><!-- /admin-page -->
+
+<!-- ================================================
+     MODAL: إضافة موظف
+================================================= -->
+<div id="add-modal" class="overlay">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div class="modal-title">➕ إضافة موظف جديد</div>
+      <button class="modal-x" id="close-modal">✕</button>
+    </div>
+
+    <div class="fg2">
+      <div class="form-group">
+        <label class="form-label" for="m-name">👤 الاسم الكامل *</label>
+        <input id="m-name" type="text" class="form-input" placeholder="محمد أحمد" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="m-phone">📞 الهاتف</label>
+        <input id="m-phone" type="tel" class="form-input" placeholder="01012345678" />
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="m-email">📧 البريد الإلكتروني *</label>
+      <input id="m-email" type="email" class="form-input" placeholder="emp@company.com" />
+    </div>
+    <div class="fg2">
+      <div class="form-group">
+        <label class="form-label" for="m-pass">🔒 كلمة المرور *</label>
+        <input id="m-pass" type="text" class="form-input" placeholder="Pass@1234" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="m-role">💼 الوظيفة *</label>
+        <select id="m-role" class="form-select">
+          <option value="driver">🚗 سائق</option>
+          <option value="representative">📋 مندوب</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="modal-msg" class="msg"></div>
+
+    <div style="display:flex;gap:.75rem;margin-top:.5rem">
+      <button id="save-emp-btn" class="btn btn-success btn-full">💾 إنشاء الحساب</button>
+      <button id="cancel-modal" class="btn btn-ghost" style="min-width:100px">إلغاء</button>
+    </div>
+    <p style="margin-top:1rem;font-size:.8rem;color:var(--warn);background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.22);border-radius:10px;padding:.75rem">
+      ⚠️ بعد إنشاء الحساب سيُعاد تسجيل دخولك كمدير تلقائياً.
+    </p>
+  </div>
+</div>
+
+<!-- ================================================
+     MODAL: التقاط صورة من الكاميرا
+================================================= -->
+<div id="cam-modal" class="overlay" style="z-index: 1500;">
+  <div class="modal-box" style="max-width: 460px; text-align: center;">
+    <div class="modal-head">
+      <div class="modal-title" id="cam-modal-title">📷 التقط صورتك الشخصية</div>
+      <button class="modal-x" id="close-cam-modal">✕</button>
+    </div>
+    <div style="position:relative; width:100%; aspect-ratio:4/3; background:#000; border-radius:12px; overflow:hidden; margin-bottom:1.25rem; border: 2px solid var(--border);">
+      <video id="webcam" autoplay playsinline style="width:100%; height:100%; object-fit:cover; transform: scaleX(-1);"></video>
+      <canvas id="webcam-canvas" style="display:none;"></canvas>
+    </div>
+    <div id="cam-msg" class="msg"></div>
+    <button id="capture-photo-btn" class="btn btn-success btn-full">📸 التقاط وتسجيل الآن</button>
+  </div>
+</div>
+
+<!-- Image Modal -->
+<div id="img-modal">
+  <button class="img-close" id="img-close">✕</button>
+  <div id="img-modal-name"></div>
+  <img id="img-modal-src" src="" alt="صورة الحضور" />
+</div>
+
+<!-- Loader -->
+<div id="loader">
+  <div class="spinner"></div>
+  <span style="color:var(--t2);font-size:.9rem" id="loader-txt">جاري المعالجة...</span>
+</div>
+
+<!-- ================================================
+     FIREBASE + APP LOGIC
+================================================= -->
+<script type="module">
+import { initializeApp }    from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getAuth, signInWithEmailAndPassword, signOut,
+  onAuthStateChanged, createUserWithEmailAndPassword
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+  getFirestore, collection, doc, setDoc, addDoc, getDocs, getDoc,
+  query, where, orderBy, serverTimestamp, Timestamp, updateDoc
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getStorage, ref, uploadBytes, getDownloadURL }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
+
+/* ── Firebase init ── */
+const app  = initializeApp({
+  apiKey:            "AIzaSyA73TM38f4AiHfucqU5MXG6SPTcwj01QlQ",
+  authDomain:        "kimocono-69846.firebaseapp.com",
+  projectId:         "kimocono-69846",
+  storageBucket:     "kimocono-69846.firebasestorage.app",
+  messagingSenderId: "596370075961",
+  appId:             "1:596370075961:web:c1587382d39436d3bfb8e8"
+});
+const auth    = getAuth(app);
+const db      = getFirestore(app);
+const storage = getStorage(app);
+
+/* ── الثوابت (مخفية في JS — لا تظهر في الـ UI) ── */
+const ADMIN_EMAIL    = "hany@gmail.com";
+
+/* ── الحالة ── */
+let adminPass        = "";   // يُحفظ في الذاكرة فقط
+let currentUser      = null;
+let empData          = null;
+let officialStartTime = "09:00"; // الافتراضي
+let activeCamType    = ""; // check-in أو check-out
+let localStream      = null;
+let capturedBlob     = null;
+
+/* ════════════════════════════════════════════════
+   دوال UI مساعدة
+════════════════════════════════════════════════ */
+const showMsg = (id, txt, type) => {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent  = txt;
+  el.className    = `msg msg-${type}`;
+  el.style.display = 'block';
+  setTimeout(() => { el.style.display = 'none'; }, 6000);
+};
+const setBtn = (id, dis, lbl) => {
+  const b = document.getElementById(id);
+  if (!b) return;
+  b.disabled = dis;
+  if (lbl !== undefined) b.textContent = lbl;
+};
+const loader = (show, txt = 'جاري المعالجة...') => {
+  document.getElementById('loader').style.display = show ? 'flex' : 'none';
+  document.getElementById('loader-txt').textContent = txt;
+};
+
+/* ── إظهار صفحة واحدة فقط ── */
+const showPage = (id) => {
+  ['login-page','emp-page','admin-page'].forEach(p => {
+    const el = document.getElementById(p);
+    el.classList.remove('show');
+  });
+  document.getElementById(id).classList.add('show');
+};
+
+/* ── تاريخ اليوم ── */
+const todayStart = () => {
+  const d = new Date();
+  return Timestamp.fromDate(new Date(d.getFullYear(), d.getMonth(), d.getDate()));
+};
+
+/* ════════════════════════════════════════════════
+   تحميل وقت الحضور الرسمي
+════════════════════════════════════════════════ */
+async function loadOfficialSettings() {
+  try {
+    const docSnap = await getDoc(doc(db, "settings", "attendance"));
+    if (docSnap.exists()) {
+      officialStartTime = docSnap.data().startTime || "09:00";
+      const input = document.getElementById("set-start-time");
+      if (input) input.value = officialStartTime;
+    }
+  } catch (e) {
+    console.error("خطأ في تحميل الإعدادات:", e);
+  }
+}
+
+/* ════════════════════════════════════════════════
+   مراقبة حالة الدخول
+════════════════════════════════════════════════ */
+onAuthStateChanged(auth, async user => {
+  if (!user) {
+    currentUser = null; empData = null;
+    showPage('login-page');
+    setBtn('login-btn', false, '🔑 دخول');
+    return;
+  }
+
+  currentUser = user;
+  await loadOfficialSettings();
+
+  if (user.email === ADMIN_EMAIL) {
+    /* ── أدمين ── */
+    showPage('admin-page');
+    await Promise.all([loadAttendance(), loadEmployees(), loadStats()]);
+  } else {
+    /* ── موظف ── */
+    // جلب بياناته من Firestore
+    try {
+      const docSnap = await getDoc(doc(db, 'employees', user.uid));
+      empData = docSnap.exists() ? docSnap.data() : null;
+      
+      if (empData && empData.isActive === false) {
+        await signOut(auth);
+        showMsg('login-msg', '🚫 هذا الحساب موقوف حالياً. تواصل مع الإدارة.', 'error');
+        return;
+      }
+    } catch { empData = null; }
+
+    document.getElementById('emp-name').textContent =
+      empData?.name || user.email.split('@')[0];
+    document.getElementById('today-date').textContent =
+      new Date().toLocaleDateString('ar-EG',{weekday:'long',year:'numeric',month:'long',day:'numeric',timeZone:'Africa/Cairo'});
+
+    showPage('emp-page');
+    await refreshEmpStatus();
+  }
+});
+
+/* ════════════════════════════════════════════════
+   تسجيل الدخول الموحّد
+════════════════════════════════════════════════ */
+document.getElementById('login-btn').addEventListener('click', async () => {
+  const email = document.getElementById('l-email').value.trim();
+  const pass  = document.getElementById('l-pass').value;
+  if (!email || !pass) { showMsg('login-msg','أدخل البريد وكلمة المرور.','error'); return; }
+
+  setBtn('login-btn', true, '⏳ جاري الدخول...');
+
+  try {
+    await signInWithEmailAndPassword(auth, email, pass);
+    // إذا كان أدمين: احفظ كلمة المرور في الذاكرة
+    if (email === ADMIN_EMAIL) adminPass = pass;
+  } catch (err) {
+    const m = {
+      'auth/invalid-credential':'البريد أو كلمة المرور غير صحيحة.',
+      'auth/too-many-requests':'تجاوزت عدد المحاولات. حاول لاحقاً.',
+      'auth/network-request-failed':'خطأ في الاتصال بالإنترنت.'
+    };
+    showMsg('login-msg', m[err.code] || err.message, 'error');
+    setBtn('login-btn', false, '🔑 دخول');
+  }
+});
+
+/* تسجيل الخروج */
+document.getElementById('emp-logout-btn').addEventListener('click',   () => { adminPass=''; signOut(auth); });
+document.getElementById('admin-logout-btn').addEventListener('click', () => { adminPass=''; signOut(auth); });
+
+/* ════════════════════════════════════════════════
+   منطق الموظف (الكاميرا الحية المباشرة)
+════════════════════════════════════════════════ */
+
+// هل سجّل اليوم؟
+const recordedToday = async (uid, type) => {
+  const q = query(
+    collection(db,'attendance'),
+    where('userId','==',uid),
+    where('type','==',type),
+    where('timestamp','>=',todayStart())
+  );
+  return !(await getDocs(q)).empty;
+};
+
+// تحديث حالة الأزرار
+const refreshEmpStatus = async () => {
+  const statusEl = document.getElementById('today-status');
+  statusEl.textContent = '⏳ جاري الفحص...';
+  try {
+    const [ci, co] = await Promise.all([
+      recordedToday(currentUser.uid,'check-in'),
+      recordedToday(currentUser.uid,'check-out')
+    ]);
+    setBtn('ci-btn', ci,  ci ? '✅ تم تسجيل الحضور اليوم'   : '🟢 تسجيل حضور');
+    setBtn('co-btn', co||!ci, co ? '✅ تم تسجيل الانصراف اليوم' : '🔴 تسجيل انصراف');
+
+    statusEl.textContent =
+      (ci && co) ? '✅ أتممت يوم عملك بنجاح' :
+      ci         ? '🟡 أنت في الدوام — سجّل انصرافك لاحقاً' :
+                   '⭕ لم تسجل حضورك بعد';
+  } catch { statusEl.textContent = '❌ خطأ في الفحص'; }
+};
+
+// فتح الكاميرا
+async function startWebcam() {
+  const video = document.getElementById('webcam');
+  try {
+    localStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "user" },
+      audio: false
+    });
+    video.srcObject = localStream;
+  } catch (err) {
+    showMsg('cam-msg', '⚠️ فشل تشغيل الكاميرا. يرجى إعطاء صلاحية الكاميرا للموقع.', 'error');
+    console.error("فشل الكاميرا:", err);
+  }
+}
+
+// إيقاف الكاميرا
+function stopWebcam() {
+  if (localStream) {
+    localStream.getTracks().forEach(track => track.stop());
+    localStream = null;
+  }
+}
+
+// فتح مودال الكاميرا
+const openCamModal = async (type) => {
+  activeCamType = type;
+  capturedBlob = null;
+  document.getElementById('cam-modal-title').textContent =
+    type === 'check-in' ? '📷 التقاط صورة الحضور المباشرة' : '📷 التقاط صورة الانصراف المباشرة';
+  document.getElementById('cam-modal').classList.add('open');
+  await startWebcam();
+};
+
+const closeCamModal = () => {
+  stopWebcam();
+  document.getElementById('cam-modal').classList.remove('open');
+  document.getElementById('cam-msg').style.display = 'none';
+};
+
+document.getElementById('close-cam-modal').addEventListener('click', closeCamModal);
+
+// الضغط على زر الكارت حضور
+document.getElementById('ci-btn').addEventListener('click', async () => {
+  if (await recordedToday(currentUser.uid, 'check-in')) return;
+  openCamModal('check-in');
+});
+
+// الضغط على زر الكارت انصراف
+document.getElementById('co-btn').addEventListener('click', async () => {
+  if (await recordedToday(currentUser.uid, 'check-out')) return;
+  openCamModal('check-out');
+});
+
+// التقاط الصورة ورفعها
+document.getElementById('capture-photo-btn').addEventListener('click', async () => {
+  const video = document.getElementById('webcam');
+  const canvas = document.getElementById('webcam-canvas');
+  const context = canvas.getContext('2d');
+
+  if (!localStream) {
+    showMsg('cam-msg', '❌ الكاميرا لا تعمل حالياً. يرجى السماح بصلاحيات الكاميرا.', 'error');
+    return;
+  }
+
+  // ضبط حجم الكانفاس ليتناسب مع الفيديو
+  canvas.width = video.videoWidth || 640;
+  canvas.height = video.videoHeight || 480;
+
+  // قلب الصورة أفقياً مثل المرآة
+  context.translate(canvas.width, 0);
+  context.scale(-1, 1);
+  context.drawImage(video, 0, 0, canvas.width, canvas.height);
+  // إعادة تعيين التحويلات
+  context.setTransform(1, 0, 0, 1, 0, 0);
+
+  setBtn('capture-photo-btn', true, '⏳ جاري الرفع والتسجيل...');
+
+  canvas.toBlob(async (blob) => {
+    if (!blob) {
+      showMsg('cam-msg', '❌ حدث خطأ في التقاط الصورة.', 'error');
+      setBtn('capture-photo-btn', false, '📸 التقاط وتسجيل الآن');
+      return;
+    }
+
+    try {
+      loader(true, 'جاري رفع صورتك وحفظ السجل...');
+      
+      // رفع الصورة
+      const path = `attendance_images/${currentUser.uid}/${Date.now()}.jpg`;
+      const snap = await uploadBytes(ref(storage, path), blob);
+      const imageUrl = await getDownloadURL(snap.ref);
+
+      // حفظ السجل في Firestore
+      await addDoc(collection(db,'attendance'), {
+        userId:    currentUser.uid,
+        userName:  empData?.name || currentUser.email.split('@')[0],
+        userRole:  empData?.role || 'representative',
+        type:      activeCamType,
+        imageUrl:  imageUrl,
+        timestamp: serverTimestamp(),
+        date:      new Date().toLocaleDateString('ar-EG',{timeZone:'Africa/Cairo'})
+      });
+
+      // إظهار الصورة الملتقطة في واجهة الموظف
+      const prevImgId = activeCamType === 'check-in' ? 'ci-prev-img' : 'co-prev-img';
+      const prevImg = document.getElementById(prevImgId);
+      prevImg.src = URL.createObjectURL(blob);
+      prevImg.style.display = 'block';
+
+      const successMsg = activeCamType === 'check-in' ? '✅ تم تسجيل حضورك بنجاح!' : '✅ تم تسجيل انصرافك بنجاح!';
+      showMsg(activeCamType === 'check-in' ? 'ci-msg' : 'co-msg', successMsg, 'success');
+
+      closeCamModal();
+      await refreshEmpStatus();
+
+    } catch (err) {
+      showMsg('cam-msg', '❌ فشل في التسجيل: ' + err.message, 'error');
+    } finally {
+      loader(false);
+      setBtn('capture-photo-btn', false, '📸 التقاط وتسجيل الآن');
+    }
+  }, 'image/jpeg', 0.85); // جودة 85% لحجم ملف أصغر
+});
+
+/* ════════════════════════════════════════════════
+   لوحة الأدمين — إحصائيات
+════════════════════════════════════════════════ */
+async function loadStats() {
+  try {
+    const [attSnap, empSnap] = await Promise.all([
+      getDocs(query(collection(db,'attendance'), where('timestamp','>=',todayStart()), where('type','==','check-in'))),
+      getDocs(collection(db,'employees'))
+    ]);
+    const recs = attSnap.docs.map(d => d.data());
+    document.getElementById('s-total').textContent = recs.length;
+    document.getElementById('s-drv').textContent   = recs.filter(r=>r.userRole==='driver').length;
+    document.getElementById('s-rep').textContent   = recs.filter(r=>r.userRole==='representative').length;
+    document.getElementById('s-emp').textContent   = empSnap.size;
+    document.getElementById('last-upd').textContent = new Date().toLocaleTimeString('ar-EG');
+  } catch {}
+}
+
+/* ════════════════════════════════════════════════
+   لوحة الأدمين — سجلات الحضور والتقييم (مبكر/متأخر)
+════════════════════════════════════════════════ */
+async function loadAttendance(filters={}) {
+  loader(true,'جاري تحميل السجلات...');
+  try {
+    const c = [orderBy('timestamp','desc')];
+    if (filters.role) c.push(where('userRole','==',filters.role));
+    if (filters.type) c.push(where('type','==',filters.type));
+    if (filters.date) {
+      const d = new Date(filters.date);
+      c.push(where('timestamp','>=',Timestamp.fromDate(new Date(d.getFullYear(),d.getMonth(),d.getDate(),0,0,0))));
+      c.push(where('timestamp','<=',Timestamp.fromDate(new Date(d.getFullYear(),d.getMonth(),d.getDate(),23,59,59))));
+    }
+    const snap = await getDocs(query(collection(db,'attendance'),...c));
+    renderAtt(snap.docs.map(d=>({id:d.id,...d.data()})));
+  } catch (e) {
+    showMsg('msg-att','❌ '+e.message,'error');
+  } finally { loader(false); }
+}
+
+function renderAtt(recs) {
+  const grid  = document.getElementById('rec-grid');
+  const empty = document.getElementById('att-empty');
+  document.getElementById('att-count').textContent = `${recs.length} سجل`;
+  if (!recs.length) { grid.innerHTML=''; empty.style.display='flex'; return; }
+  empty.style.display='none';
+  const tl = t => t==='check-in'?'🟢 حضور':'🔴 انصراف';
+  const rl = r => r==='driver'?'🚗 سائق':'📋 مندوب';
+  const rc = r => r==='driver'?'b-driver':'b-rep';
+
+  // قراءة وقت الحضور الرسمي
+  const [officialH, officialM] = officialStartTime.split(':').map(Number);
+  const officialMinutes = officialH * 60 + officialM;
+
+  grid.innerHTML = recs.map(r => {
+    const recordDate = r.timestamp?.toDate();
+    let time = '...';
+    let statusBadge = '';
+
+    if (recordDate) {
+      time = recordDate.toLocaleTimeString('ar-EG', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: true,
+        timeZone: 'Africa/Cairo'
+      });
+
+      // حساب التأخير في الحضور فقط
+      if (r.type === 'check-in') {
+        const recordH = recordDate.getHours();
+        const recordM = recordDate.getMinutes();
+        const recordMinutes = recordH * 60 + recordM;
+        const diff = recordMinutes - officialMinutes;
+
+        if (diff > 0) {
+          statusBadge = `<span class="badge badge-late">🔴 متأخر بـ ${diff} دقيقة</span>`;
+        } else {
+          statusBadge = `<span class="badge badge-early">🟢 في الموعد</span>`;
+        }
+      }
+    }
+
+    return `
+    <div class="rec-card">
+      <div class="rec-img-wrap">
+        <img class="rec-img" src="${r.imageUrl}" alt="${r.userName}" loading="lazy"
+             onclick="openImg('${r.imageUrl}','${r.userName}')" />
+        <span class="rec-type-badge ${r.type==='check-in'?'b-in':'b-out'}">${tl(r.type)}</span>
+      </div>
+      <div class="rec-body">
+        <div class="rec-name">${r.userName}</div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom: 0.5rem;">
+          <span class="badge ${rc(r.userRole)}">${rl(r.userRole)}</span>
+          ${statusBadge}
+        </div>
+        <div class="rec-meta">
+          <span>📅 التاريخ: ${r.date || '—'}</span>
+          <span>🕐 الوقت: ${time}</span>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// Filters
+['f-role','f-type','f-date'].forEach(id =>
+  document.getElementById(id).addEventListener('change', () =>
+    loadAttendance({ role:document.getElementById('f-role').value, type:document.getElementById('f-type').value, date:document.getElementById('f-date').value })
+  )
+);
+document.getElementById('clear-f').addEventListener('click', () => {
+  ['f-role','f-type','f-date'].forEach(id => document.getElementById(id).value='');
+  loadAttendance();
+});
+document.getElementById('refresh-btn').addEventListener('click', () =>
+  Promise.all([loadAttendance(), loadEmployees(), loadStats()])
+);
+
+/* ════════════════════════════════════════════════
+   لوحة الأدمين — الموظفون
+════════════════════════════════════════════════ */
+async function loadEmployees() {
+  try {
+    const snap = await getDocs(collection(db,'employees'));
+    const emps = snap.docs.map(d=>({id:d.id,...d.data()}));
+    renderEmps(emps);
+    document.getElementById('s-emp').textContent = emps.length;
+  } catch (e) { showMsg('msg-emp','❌ '+e.message,'error'); }
+}
+
+function renderEmps(emps) {
+  const tbody = document.getElementById('emp-tbody');
+  const empty = document.getElementById('emp-empty');
+  const tbl   = document.getElementById('emp-table');
+  if (!emps.length) { tbl.style.display='none'; empty.style.display='flex'; return; }
+  tbl.style.display=''; empty.style.display='none';
+  const rl = r => r==='driver'?'🚗 سائق':'📋 مندوب';
+  const rc = r => r==='driver'?'b-driver':'b-rep';
+  tbody.innerHTML = emps.map((e,i) => `
+    <tr>
+      <td style="color:var(--t3);font-size:.85rem">${i+1}</td>
+      <td><strong>${e.name||'—'}</strong></td>
+      <td style="color:var(--t2)">${e.email||'—'}</td>
+      <td><span class="badge ${rc(e.role)}">${rl(e.role)}</span></td>
+      <td style="color:var(--t2)">${e.phone||'—'}</td>
+      <td><span class="badge ${e.isActive!==false?'b-on':'b-off'}">${e.isActive!==false?'✅ فعّال':'❌ موقوف'}</span></td>
+      <td>
+        <button class="btn btn-ghost btn-sm"
+          onclick="toggleStatus('${e.id}',${e.isActive!==false})">
+          ${e.isActive!==false?'⛔ إيقاف':'✅ تفعيل'}
+        </button>
+      </td>
+    </tr>`).join('');
+}
+
+window.toggleStatus = async (id, cur) => {
+  loader(true,'جاري التحديث...');
+  try {
+    await updateDoc(doc(db,'employees',id),{isActive:!cur});
+    showMsg('msg-emp', cur?'⛔ تم إيقاف الموظف':'✅ تم تفعيل الموظف','success');
+    await loadEmployees();
+  } catch (e) { showMsg('msg-emp','❌ '+e.message,'error'); }
+  finally { loader(false); }
+};
+
+/* ════════════════════════════════════════════════
+   لوحة الأدمين — حفظ وقت الحضور
+════════════════════════════════════════════════ */
+document.getElementById('save-settings-btn').addEventListener('click', async () => {
+  const inputVal = document.getElementById('set-start-time').value;
+  if (!inputVal) {
+    showMsg('settings-msg', '⚠️ يرجى اختيار وقت صحيح.', 'error');
+    return;
+  }
+
+  setBtn('save-settings-btn', true, '⏳ جاري الحفظ...');
+  try {
+    await setDoc(doc(db, "settings", "attendance"), {
+      startTime: inputVal
+    });
+    officialStartTime = inputVal;
+    showMsg('settings-msg', '✅ تم حفظ الإعدادات وتحديث وقت الحضور بنجاح!', 'success');
+    await loadAttendance(); // تحديث تقييمات السجلات بعد تغيير الوقت
+  } catch (e) {
+    showMsg('settings-msg', '❌ فشل حفظ الإعدادات: ' + e.message, 'error');
+  } finally {
+    setBtn('save-settings-btn', false, '💾 حفظ الإعدادات');
+  }
+});
+
+/* ════════════════════════════════════════════════
+   Modal إضافة موظف
+════════════════════════════════════════════════ */
+const openModal  = () => document.getElementById('add-modal').classList.add('open');
+const closeModal = () => {
+  document.getElementById('add-modal').classList.remove('open');
+  ['m-name','m-phone','m-email','m-pass'].forEach(id => document.getElementById(id).value='');
+  document.getElementById('modal-msg').style.display='none';
+  setBtn('save-emp-btn', false, '💾 إنشاء الحساب');
+};
+
+document.getElementById('open-add-modal').addEventListener('click', openModal);
+document.getElementById('close-modal').addEventListener('click',    closeModal);
+document.getElementById('cancel-modal').addEventListener('click',   closeModal);
+document.getElementById('add-modal').addEventListener('click', e => {
+  if (e.target.id==='add-modal') closeModal();
+});
+
+/* حفظ موظف جديد */
+document.getElementById('save-emp-btn').addEventListener('click', async () => {
+  const name  = document.getElementById('m-name').value.trim();
+  const phone = document.getElementById('m-phone').value.trim();
+  const email = document.getElementById('m-email').value.trim();
+  const pass  = document.getElementById('m-pass').value.trim();
+  const role  = document.getElementById('m-role').value;
+
+  if (!name)       { showMsg('modal-msg','⚠️ الاسم مطلوب.','error');               return; }
+  if (!email)      { showMsg('modal-msg','⚠️ البريد الإلكتروني مطلوب.','error');   return; }
+  if (pass.length<6){ showMsg('modal-msg','⚠️ كلمة المرور 6 أحرف على الأقل.','error'); return; }
+  if (!adminPass)  { showMsg('modal-msg','⚠️ أعد تسجيل دخولك كمدير أولاً.','error'); return; }
+
+  setBtn('save-emp-btn', true, '⏳ جاري الإنشاء...');
+  loader(true,'جاري إنشاء حساب الموظف...');
+
+  try {
+    // 1. إنشاء حساب Firebase Auth
+    const cred = await createUserWithEmailAndPassword(auth, email, pass);
+    const uid  = cred.user.uid;
+
+    // 2. حفظ بيانات الموظف في Firestore
+    await setDoc(doc(db,'employees',uid),{
+      name, email, phone: phone||'', role,
+      isActive:true, createdAt:serverTimestamp()
+    });
+
+    // 3. إعادة دخول المدير فوراً
+    loader(true,'جاري إعادة تسجيل دخول المدير...');
+    await signInWithEmailAndPassword(auth, ADMIN_EMAIL, adminPass);
+
+    showMsg('modal-msg',`✅ تم إنشاء حساب "${name}" بنجاح!`,'success');
+    await Promise.all([loadEmployees(), loadStats()]);
+    setTimeout(closeModal, 2000);
+  } catch (err) {
+    const m = {
+      'auth/email-already-in-use':'❌ هذا البريد مسجّل بالفعل.',
+      'auth/invalid-email':       '❌ صيغة البريد غير صحيحة.',
+      'auth/weak-password':       '❌ كلمة المرور ضعيفة (6 أحرف على الأقل).'
+    };
+    showMsg('modal-msg', m[err.code]||'❌ '+err.message,'error');
+  } finally {
+    loader(false);
+    setBtn('save-emp-btn', false, '💾 إنشاء الحساب');
+  }
+});
+
+/* ════════════════════════════════════════════════
+   Tab switching
+════════════════════════════════════════════════ */
+window.switchTab = (tab) => {
+  ['attendance','employees','settings'].forEach(t => {
+    const section = document.getElementById(`tab-${t}`);
+    if (section) section.classList.toggle('active', t===tab);
+    
+    const btn = document.getElementById(`nav-btn-${t}`);
+    if (btn) btn.classList.toggle('active', t===tab);
+  });
+  
+  const titles = {
+    attendance: '📋 سجلات الحضور والانصراف',
+    employees:  '👥 إدارة الموظفين',
+    settings:   '⚙️ الإعدادات العامة'
+  };
+  document.getElementById('topbar-title').textContent = titles[tab];
+};
+
+/* ════════════════════════════════════════════════
+   Image Modal
+════════════════════════════════════════════════ */
+window.openImg = (src, name) => {
+  document.getElementById('img-modal-src').src  = src;
+  document.getElementById('img-modal-name').textContent = name;
+  document.getElementById('img-modal').classList.add('open');
+};
+document.getElementById('img-close').addEventListener('click', () =>
+  document.getElementById('img-modal').classList.remove('open')
+);
+document.getElementById('img-modal').addEventListener('click', e => {
+  if (e.target.id==='img-modal')
+    document.getElementById('img-modal').classList.remove('open');
+});
+
+</script>
+</body>
+</html>

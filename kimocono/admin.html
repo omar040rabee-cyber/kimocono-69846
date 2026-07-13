@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لوحة تحكم المدير | نظام الحضور</title>
+  <meta name="description" content="لوحة تحكم المدير لإدارة الموظفين ومتابعة الحضور والانصراف." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&display=swap" rel="stylesheet" />
+  <style>
+    /* =================== Design System =================== */
+    :root {
+      --primary: #6C63FF; --primary-dark: #5A52D5; --primary-light: rgba(108,99,255,0.12);
+      --success: #2DD4BF; --success-dark: #0D9488;
+      --danger: #F87171;  --danger-dark: #DC2626;
+      --warning: #FBBF24; --info: #60A5FA;
+      --bg-dark: #0F0F1A; --bg-card: #1A1A2E; --bg-elevated: #16213E;
+      --border: rgba(108,99,255,0.22);
+      --text-1: #F1F5F9; --text-2: #94A3B8; --text-3: #64748B;
+      --font: 'Cairo', sans-serif;
+      --r: 14px; --r-full: 9999px;
+      --tr: all 0.28s cubic-bezier(0.4,0,0.2,1);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { direction: rtl; scroll-behavior: smooth; }
+    body {
+      font-family: var(--font); background: var(--bg-dark);
+      color: var(--text-1); min-height: 100vh; overflow-x: hidden;
+    }
+    body::before {
+      content: ''; position: fixed; top: -40%; right: -40%;
+      width: 80%; height: 80%;
+      background: radial-gradient(ellipse, rgba(108,99,255,0.07) 0%, transparent 70%);
+      animation: orb 10s ease-in-out infinite alternate; pointer-events: none; z-index: 0;
+    }
+    @keyframes orb { from { transform: scale(1); } to { transform: scale(1.4) rotate(20deg); } }
+
+    /* =================== Scrollbar =================== */
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: var(--bg-dark); }
+    ::-webkit-scrollbar-thumb { background: var(--primary); border-radius: 3px; }
+
+    /* =================== Layout =================== */
+    .z1 { position: relative; z-index: 1; }
+    .admin-wrap { display: grid; grid-template-columns: 250px 1fr; min-height: 100vh; }
+    @media(max-width:900px) { .admin-wrap { grid-template-columns: 1fr; } .sidebar { display: none; } }
+
+    /* =================== Sidebar =================== */
+    .sidebar {
+      background: var(--bg-elevated);
+      border-left: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      padding: 1.5rem 1.25rem; gap: 1.5rem;
+      position: sticky; top: 0; height: 100vh; overflow-y: auto;
+    }
+    .sb-brand { display: flex; align-items: center; gap: 0.75rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--border); }
+    .sb-logo {
+      width: 42px; height: 42px;
+      background: linear-gradient(135deg, var(--primary), #FF6584);
+      border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.3rem;
+    }
+    .sb-title { font-size: 1rem; font-weight: 800; }
+    .sb-sub   { font-size: 0.75rem; color: var(--text-3); }
+    .sb-nav   { display: flex; flex-direction: column; gap: 0.4rem; }
+    .nav-btn  {
+      display: flex; align-items: center; gap: 0.7rem;
+      padding: 0.7rem 1rem; border-radius: 10px;
+      color: var(--text-2); font-weight: 600; font-size: 0.95rem;
+      cursor: pointer; border: 1px solid transparent; transition: var(--tr);
+      background: transparent;
+      font-family: var(--font);
+      text-align: right; width: 100%;
+    }
+    .nav-btn:hover  { background: var(--primary-light); color: var(--text-1); border-color: var(--border); }
+    .nav-btn.active { background: var(--primary-light); color: var(--primary); border-color: rgba(108,99,255,0.3); }
+    .nav-icon       { font-size: 1.1rem; }
+    .sb-footer      { margin-top: auto; }
+    .admin-info {
+      background: var(--primary-light); border: 1px solid rgba(108,99,255,0.25);
+      border-radius: 12px; padding: 1rem; margin-bottom: 1rem;
+    }
+    .admin-info .label { font-size: 0.75rem; color: var(--text-3); margin-bottom: 0.2rem; }
+    .admin-info .val   { font-weight: 800; color: var(--primary); font-size: 0.9rem; }
+    .admin-info .email { font-size: 0.75rem; color: var(--text-3); margin-top: 0.15rem; }
+
+    /* =================== Main =================== */
+    .main { display: flex; flex-direction: column; overflow: hidden; }
+
+    /* Topbar */
+    .topbar {
+      background: rgba(26,26,46,0.88); backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+      padding: 0.9rem 2rem;
+      display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+      position: sticky; top: 0; z-index: 100; flex-wrap: wrap;
+    }
+    .topbar-title { font-size: 1.25rem; font-weight: 800; }
+    .topbar-actions { display: flex; align-items: center; gap: 0.75rem; }
+
+    /* =================== Buttons =================== */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem;
+      padding: 0.75rem 1.6rem; border: none; border-radius: var(--r-full);
+      font-family: var(--font); font-size: 0.95rem; font-weight: 700;
+      cursor: pointer; transition: var(--tr); white-space: nowrap;
+      position: relative; overflow: hidden;
+    }
+    .btn::after { content: ''; position: absolute; inset: 0; background: #fff; opacity: 0; transition: opacity 0.2s; }
+    .btn:hover::after  { opacity: 0.07; }
+    .btn:active::after { opacity: 0.14; }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: #fff; box-shadow: 0 4px 14px rgba(108,99,255,0.4);
+    }
+    .btn-primary:hover { box-shadow: 0 6px 22px rgba(108,99,255,0.6); transform: translateY(-2px); }
+    .btn-success {
+      background: linear-gradient(135deg, var(--success), var(--success-dark));
+      color: #fff; box-shadow: 0 4px 14px rgba(45,212,191,0.35);
+    }
+    .btn-success:hover { box-shadow: 0 6px 22px rgba(45,212,191,0.55); transform: translateY(-2px); }
+    .btn-danger {
+      background: linear-gradient(135deg, var(--danger), var(--danger-dark));
+      color: #fff; box-shadow: 0 4px 14px rgba(248,113,113,0.35);
+    }
+    .btn-danger:hover { box-shadow: 0 6px 22px rgba(248,113,113,0.55); transform: translateY(-2px); }
+    .btn-ghost {
+      background: transparent; color: var(--text-2);
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover { background: var(--primary-light); color: var(--text-1); border-color: var(--primary); }
+    .btn-sm   { padding: 0.5rem 1.1rem; font-size: 0.85rem; }
+    .btn-full { width: 100%; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none !important; box-shadow: none !important; }
+
+    /* =================== Forms =================== */
+    .form-group  { margin-bottom: 1.25rem; }
+    .form-label  { display: block; font-size: 0.88rem; font-weight: 600; color: var(--text-2); margin-bottom: 0.45rem; }
+    .form-input, .form-select {
+      width: 100%; padding: 0.8rem 1.1rem;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border); border-radius: var(--r);
+      color: var(--text-1); font-family: var(--font); font-size: 0.95rem;
+      transition: var(--tr); outline: none;
+    }
+    .form-input:focus, .form-select:focus {
+      border-color: var(--primary); background: rgba(108,99,255,0.06);
+      box-shadow: 0 0 0 3px rgba(108,99,255,0.15);
+    }
+    .form-input::placeholder { color: var(--text-3); }
+    .form-select option { background: var(--bg-card); }
+    .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    @media(max-width:580px) { .form-grid-2 { grid-template-columns: 1fr; } }
+
+    /* =================== Cards =================== */
+    .card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 18px; padding: 1.75rem;
+      transition: var(--tr);
+    }
+    .card:hover { border-color: rgba(108,99,255,0.38); }
+
+    /* =================== Messages =================== */
+    .msg {
+      padding: 0.9rem 1.2rem; border-radius: var(--r);
+      font-weight: 600; display: none; margin: 0.75rem 0;
+      animation: slideIn 0.3s ease;
+    }
+    @keyframes slideIn { from { opacity:0; transform: translateY(-8px); } to { opacity:1; transform:translateY(0); } }
+    .msg-success { background: rgba(45,212,191,0.14); border: 1px solid var(--success); color: var(--success); }
+    .msg-error   { background: rgba(248,113,113,0.14); border: 1px solid var(--danger);  color: var(--danger); }
+    .msg-info    { background: rgba(96,165,250,0.14);  border: 1px solid var(--info);    color: var(--info); }
+
+    /* =================== Stats =================== */
+    .stats-row {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(190px,1fr));
+      gap: 1.1rem; padding: 1.5rem 2rem;
+    }
+    .stat-card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 1.4rem 1.25rem;
+      display: flex; align-items: center; gap: 1.1rem;
+      transition: var(--tr); animation: fadeScale 0.45s ease both;
+    }
+    @keyframes fadeScale { from { opacity:0; transform:scale(0.94); } to { opacity:1; transform:scale(1); } }
+    .stat-card:hover { transform: translateY(-3px); box-shadow: 0 16px 40px rgba(0,0,0,0.4); border-color: rgba(108,99,255,0.38); }
+    .stat-ico { width: 52px; height: 52px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; flex-shrink: 0; }
+    .ico-a { background: rgba(108,99,255,0.15); }
+    .ico-b { background: rgba(251,191,36,0.15);  }
+    .ico-c { background: rgba(96,165,250,0.15);  }
+    .ico-d { background: rgba(45,212,191,0.15);  }
+    .stat-val { font-size: 1.9rem; font-weight: 900; line-height: 1; }
+    .stat-lbl { font-size: 0.82rem; color: var(--text-2); margin-top: 0.2rem; }
+
+    /* =================== Sections (tabs) =================== */
+    .section { display: none; padding: 0 2rem 2rem; }
+    .section.active { display: block; }
+
+    /* Section header */
+    .sec-head {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem; padding-top: 1.5rem;
+    }
+    .sec-title { font-size: 1.2rem; font-weight: 800; display: flex; align-items: center; gap: 0.5rem; }
+
+    /* =================== Employees Table =================== */
+    .emp-table-wrap { overflow-x: auto; border-radius: 14px; border: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; }
+    thead tr { background: rgba(108,99,255,0.08); }
+    th {
+      padding: 1rem 1.25rem; text-align: right; font-size: 0.85rem;
+      font-weight: 700; color: var(--text-2); white-space: nowrap;
+      border-bottom: 1px solid var(--border);
+    }
+    td {
+      padding: 1rem 1.25rem; font-size: 0.9rem; border-bottom: 1px solid rgba(108,99,255,0.08);
+      vertical-align: middle;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr { transition: var(--tr); }
+    tr:hover td { background: rgba(108,99,255,0.05); }
+
+    /* =================== Badges =================== */
+    .badge {
+      display: inline-flex; align-items: center; gap: 0.3rem;
+      padding: 0.28rem 0.7rem; border-radius: var(--r-full);
+      font-size: 0.78rem; font-weight: 700;
+    }
+    .badge-driver { background: rgba(251,191,36,0.15); color: var(--warning); border: 1px solid rgba(251,191,36,0.3); }
+    .badge-rep    { background: rgba(96,165,250,0.15);  color: var(--info);    border: 1px solid rgba(96,165,250,0.3); }
+    .badge-on  { background: rgba(45,212,191,0.15); color: var(--success); border: 1px solid rgba(45,212,191,0.3); }
+    .badge-off { background: rgba(248,113,113,0.15); color: var(--danger);  border: 1px solid rgba(248,113,113,0.3); }
+    .badge-in  { background: rgba(45,212,191,0.85); color: #fff; }
+    .badge-out { background: rgba(248,113,113,0.85); color: #fff; }
+
+    /* =================== Filters =================== */
+    .filters-bar {
+      display: flex; gap: 0.9rem; flex-wrap: wrap;
+      align-items: flex-end; margin-bottom: 1.25rem;
+    }
+    .filter-group { display: flex; flex-direction: column; gap: 0.35rem; flex: 1; min-width: 160px; }
+    .filter-label { font-size: 0.78rem; font-weight: 600; color: var(--text-3); }
+    .filter-select, .filter-date {
+      padding: 0.65rem 0.9rem;
+      background: var(--bg-elevated); border: 1px solid var(--border);
+      border-radius: 10px; color: var(--text-1); font-family: var(--font); font-size: 0.88rem;
+      outline: none; cursor: pointer; transition: var(--tr); width: 100%;
+    }
+    .filter-select:focus, .filter-date:focus { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(108,99,255,0.15); }
+    .filter-select option { background: var(--bg-card); }
+    .filter-date::-webkit-calendar-picker-indicator { filter: invert(1); cursor: pointer; }
+
+    /* =================== Records Grid =================== */
+    .records-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px,1fr)); gap: 1.1rem; }
+    .rec-card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 16px; overflow: hidden; transition: var(--tr);
+      animation: slideUp 0.4s ease both;
+    }
+    @keyframes slideUp { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+    .rec-card:hover { transform: translateY(-5px); box-shadow: 0 20px 50px rgba(0,0,0,0.45), 0 0 20px rgba(108,99,255,0.15); border-color: rgba(108,99,255,0.38); }
+    .rec-img-wrap { position: relative; height: 190px; overflow: hidden; }
+    .rec-img { width: 100%; height: 100%; object-fit: cover; cursor: pointer; transition: transform 0.4s ease; }
+    .rec-card:hover .rec-img { transform: scale(1.05); }
+    .rec-type-badge { position: absolute; top: 0.6rem; right: 0.6rem; padding: 0.3rem 0.7rem; border-radius: var(--r-full); font-size: 0.78rem; font-weight: 700; backdrop-filter: blur(8px); }
+    .rec-body { padding: 1.1rem; display: flex; flex-direction: column; gap: 0.6rem; }
+    .rec-name { font-size: 1rem; font-weight: 700; }
+    .rec-meta { font-size: 0.82rem; color: var(--text-2); }
+
+    /* =================== Empty State =================== */
+    .empty {
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 0.75rem; padding: 4rem 2rem; text-align: center;
+    }
+    .empty-ico { font-size: 3.5rem; opacity: 0.35; }
+    .empty-title { font-size: 1.1rem; font-weight: 700; color: var(--text-2); }
+    .empty-sub   { font-size: 0.88rem; color: var(--text-3); }
+
+    /* =================== Modal (Add Employee) =================== */
+    .overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,0.75); backdrop-filter: blur(6px);
+      z-index: 500; align-items: center; justify-content: center; padding: 1.5rem;
+    }
+    .overlay.open { display: flex; }
+    .modal-box {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 22px; padding: 2rem; width: 100%; max-width: 520px;
+      max-height: 90vh; overflow-y: auto;
+      animation: popIn 0.3s cubic-bezier(0.34,1.56,0.64,1);
+    }
+    @keyframes popIn { from { opacity:0; transform:scale(0.88); } to { opacity:1; transform:scale(1); } }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; }
+    .modal-title { font-size: 1.15rem; font-weight: 800; }
+    .modal-close-x {
+      background: rgba(255,255,255,0.07); border: none; color: var(--text-2);
+      width: 36px; height: 36px; border-radius: 50%; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem; transition: var(--tr); font-family: var(--font);
+    }
+    .modal-close-x:hover { background: rgba(248,113,113,0.15); color: var(--danger); }
+
+    /* =================== Image Modal =================== */
+    #img-modal {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,0.93); z-index: 999;
+      align-items: center; justify-content: center;
+      flex-direction: column; gap: 0.75rem; padding: 2rem;
+    }
+    #img-modal.open { display: flex; }
+    #img-modal img { max-width: 90vw; max-height: 80vh; border-radius: 14px; object-fit: contain; }
+    #img-modal-name { color: #fff; font-size: 1rem; font-weight: 700; }
+    .img-modal-close {
+      position: absolute; top: 1.25rem; left: 1.25rem;
+      background: rgba(255,255,255,0.1); border: none; color: #fff;
+      width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.3rem; transition: var(--tr);
+    }
+    .img-modal-close:hover { background: rgba(255,255,255,0.2); }
+
+    /* =================== Loader =================== */
+    #loader {
+      display: none; position: fixed; inset: 0;
+      background: rgba(15,15,26,0.85); backdrop-filter: blur(4px);
+      z-index: 800; align-items: center; justify-content: center;
+      flex-direction: column; gap: 1rem;
+    }
+    .spinner {
+      width: 48px; height: 48px;
+      border: 3px solid rgba(108,99,255,0.2);
+      border-top-color: var(--primary);
+      border-radius: 50%; animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* =================== Login Page =================== */
+    #login-page {
+      min-height: 100vh; display: flex;
+      align-items: center; justify-content: center; padding: 2rem;
+    }
+    .login-card { width: 100%; max-width: 460px; animation: slideUp 0.5s ease; }
+    .login-head { text-align: center; margin-bottom: 2rem; }
+    .login-icon {
+      width: 78px; height: 78px;
+      background: linear-gradient(135deg, var(--primary), #FF6584);
+      border-radius: 20px; display: flex; align-items: center; justify-content: center;
+      font-size: 2.4rem; margin: 0 auto 1.1rem;
+      box-shadow: 0 8px 28px rgba(108,99,255,0.4);
+      animation: float 3s ease-in-out infinite;
+    }
+    @keyframes float { 0%,100%{transform:translateY(0);} 50%{transform:translateY(-7px);} }
+    .login-title { font-size: 1.75rem; font-weight: 900; }
+    .login-sub   { color: var(--text-2); font-size: 0.93rem; margin-top: 0.4rem; }
+    .admin-tag {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      background: var(--primary-light); border: 1px solid rgba(108,99,255,0.3);
+      color: var(--primary); border-radius: var(--r-full);
+      padding: 0.3rem 0.9rem; font-size: 0.82rem; font-weight: 700;
+      margin-bottom: 0.75rem;
+    }
+
+    /* results counter */
+    .results-tag {
+      background: var(--primary-light); border-radius: var(--r-full);
+      padding: 0.28rem 0.8rem; font-size: 0.82rem; color: var(--text-2);
+    }
+  </style>
+</head>
+<body>
+
+<!-- ===================== صفحة دخول الأدمين ===================== -->
+<div id="login-page" class="z1">
+  <div class="card login-card">
+    <div class="login-head">
+      <div class="admin-tag">🛡️ صلاحيات المدير</div>
+      <div class="login-icon">⚙️</div>
+      <h1 class="login-title">لوحة تحكم المدير</h1>
+      <p class="login-sub">ادخل بيانات الأدمين للوصول للوحة</p>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="a-email">📧 البريد الإلكتروني</label>
+      <input id="a-email" type="email" class="form-input" placeholder="hany@gmail.com" autocomplete="email" />
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="a-pass">🔒 كلمة المرور</label>
+      <input id="a-pass" type="password" class="form-input" placeholder="••••••••" autocomplete="current-password" />
+    </div>
+    <div id="login-msg" class="msg"></div>
+    <button id="login-btn" class="btn btn-primary btn-full">🔑 دخول المدير</button>
+    <p style="text-align:center;margin-top:1.25rem;font-size:0.85rem;color:var(--text-3);">
+      <a href="index.html" style="color:var(--primary);font-weight:700;text-decoration:none;">← صفحة الموظفين</a>
+    </p>
+  </div>
+</div>
+
+<!-- ===================== لوحة التحكم ===================== -->
+<div id="dashboard" style="display:none;" class="z1">
+  <div class="admin-wrap">
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sb-brand">
+        <div class="sb-logo">⚙️</div>
+        <div>
+          <div class="sb-title">نظام الحضور</div>
+          <div class="sb-sub">لوحة التحكم</div>
+        </div>
+      </div>
+
+      <nav class="sb-nav">
+        <button class="nav-btn active" id="nav-attendance" onclick="switchTab('attendance')">
+          <span class="nav-icon">📋</span> سجلات الحضور
+        </button>
+        <button class="nav-btn" id="nav-employees" onclick="switchTab('employees')">
+          <span class="nav-icon">👥</span> إدارة الموظفين
+        </button>
+        <button class="nav-btn" onclick="window.location.href='index.html'">
+          <span class="nav-icon">🏠</span> صفحة الموظفين
+        </button>
+      </nav>
+
+      <div class="sb-footer">
+        <div class="admin-info">
+          <div class="label">مسجّل كـ</div>
+          <div class="val">🛡️ المدير العام</div>
+          <div class="email">hany@gmail.com</div>
+        </div>
+        <button id="logout-btn" class="btn btn-ghost btn-full">🚪 تسجيل الخروج</button>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="main">
+
+      <!-- Topbar -->
+      <div class="topbar">
+        <div class="topbar-title" id="topbar-title">📋 سجلات الحضور والانصراف</div>
+        <div class="topbar-actions">
+          <span style="font-size:0.8rem;color:var(--text-3);">آخر تحديث: <span id="last-update">--:--</span></span>
+          <button class="btn btn-ghost btn-sm" id="refresh-btn">🔄 تحديث</button>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="stats-row">
+        <div class="stat-card"><div class="stat-ico ico-a">📊</div><div><div class="stat-val" id="s-total">0</div><div class="stat-lbl">إجمالي الحضور اليوم</div></div></div>
+        <div class="stat-card"><div class="stat-ico ico-b">🚗</div><div><div class="stat-val" id="s-drv">0</div><div class="stat-lbl">السائقون</div></div></div>
+        <div class="stat-card"><div class="stat-ico ico-c">📋</div><div><div class="stat-val" id="s-rep">0</div><div class="stat-lbl">المندوبون</div></div></div>
+        <div class="stat-card"><div class="stat-ico ico-d">👥</div><div><div class="stat-val" id="s-emp">0</div><div class="stat-lbl">إجمالي الموظفين</div></div></div>
+      </div>
+
+      <!-- ========= Tab: Attendance ========= -->
+      <div id="tab-attendance" class="section active">
+        <div class="sec-head">
+          <div class="sec-title">📋 سجلات الحضور</div>
+          <span id="att-count" class="results-tag">0 سجل</span>
+        </div>
+
+        <!-- Filters -->
+        <div class="filters-bar">
+          <div class="filter-group">
+            <div class="filter-label">الوظيفة</div>
+            <select id="f-role" class="filter-select">
+              <option value="">🌐 الكل</option>
+              <option value="driver">🚗 سائق</option>
+              <option value="representative">📋 مندوب</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <div class="filter-label">نوع السجل</div>
+            <select id="f-type" class="filter-select">
+              <option value="">🌐 الكل</option>
+              <option value="check-in">🟢 حضور</option>
+              <option value="check-out">🔴 انصراف</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <div class="filter-label">التاريخ</div>
+            <input type="date" id="f-date" class="filter-date" />
+          </div>
+          <div class="filter-group" style="max-width:120px;">
+            <div class="filter-label">&nbsp;</div>
+            <button class="btn btn-ghost btn-sm" id="clear-filters">✕ مسح</button>
+          </div>
+        </div>
+
+        <div id="msg-att" class="msg"></div>
+        <div id="records-grid" class="records-grid"></div>
+        <div id="att-empty" class="empty" style="display:none;">
+          <div class="empty-ico">📭</div>
+          <div class="empty-title">لا توجد سجلات</div>
+          <div class="empty-sub">جرّب تغيير الفلتر أو التاريخ</div>
+        </div>
+      </div>
+
+      <!-- ========= Tab: Employees ========= -->
+      <div id="tab-employees" class="section">
+        <div class="sec-head">
+          <div class="sec-title">👥 إدارة الموظفين</div>
+          <button class="btn btn-primary btn-sm" id="open-add-emp">➕ إضافة موظف</button>
+        </div>
+
+        <div id="msg-emp" class="msg"></div>
+
+        <div class="emp-table-wrap">
+          <table id="emp-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>الاسم</th>
+                <th>البريد الإلكتروني</th>
+                <th>الوظيفة</th>
+                <th>الهاتف</th>
+                <th>الحالة</th>
+                <th>إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="emp-tbody">
+              <!-- تُملأ ديناميكياً -->
+            </tbody>
+          </table>
+        </div>
+
+        <div id="emp-empty" class="empty" style="display:none;">
+          <div class="empty-ico">👤</div>
+          <div class="empty-title">لا يوجد موظفون بعد</div>
+          <div class="empty-sub">اضغط "إضافة موظف" لإنشاء أول حساب</div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<!-- ===================== Modal: إضافة موظف ===================== -->
+<div id="add-emp-modal" class="overlay">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div class="modal-title">➕ إضافة موظف جديد</div>
+      <button class="modal-close-x" id="close-add-emp">✕</button>
+    </div>
+
+    <div class="form-grid-2">
+      <div class="form-group">
+        <label class="form-label" for="emp-name">👤 الاسم الكامل *</label>
+        <input id="emp-name" type="text" class="form-input" placeholder="محمد أحمد" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="emp-phone">📞 رقم الهاتف</label>
+        <input id="emp-phone" type="tel" class="form-input" placeholder="01012345678" />
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="emp-email">📧 البريد الإلكتروني *</label>
+      <input id="emp-email" type="email" class="form-input" placeholder="employee@company.com" />
+    </div>
+
+    <div class="form-grid-2">
+      <div class="form-group">
+        <label class="form-label" for="emp-pass">🔒 كلمة المرور *</label>
+        <input id="emp-pass" type="text" class="form-input" placeholder="Password@123" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="emp-role">💼 الوظيفة *</label>
+        <select id="emp-role" class="form-select">
+          <option value="driver">🚗 سائق</option>
+          <option value="representative">📋 مندوب</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="add-emp-msg" class="msg"></div>
+
+    <div style="display:flex;gap:0.75rem;margin-top:0.5rem;">
+      <button id="save-emp-btn" class="btn btn-success btn-full">💾 إنشاء الحساب</button>
+      <button class="btn btn-ghost" id="cancel-add-emp" style="min-width:100px;">إلغاء</button>
+    </div>
+
+    <div style="margin-top:1rem; padding:0.85rem; background:rgba(251,191,36,0.08); border:1px solid rgba(251,191,36,0.25); border-radius:10px;">
+      <p style="font-size:0.8rem;color:var(--warning);">
+        ⚠️ <strong>ملاحظة:</strong> سيتم إنشاء حساب Firebase Auth للموظف ثم يُعاد تسجيل دخولك كمدير تلقائياً.
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== Image Modal ===================== -->
+<div id="img-modal">
+  <button class="img-modal-close" id="img-close">✕</button>
+  <div id="img-modal-name"></div>
+  <img id="img-modal-src" src="" alt="صورة الحضور" />
+</div>
+
+<!-- ===================== Loader ===================== -->
+<div id="loader">
+  <div class="spinner"></div>
+  <span style="color:var(--text-2);font-size:0.9rem;" id="loader-text">جاري المعالجة...</span>
+</div>
+
+<!-- ===================== Firebase ===================== -->
+<script type="module">
+import { initializeApp }    from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getAuth, signInWithEmailAndPassword, signOut,
+  onAuthStateChanged, createUserWithEmailAndPassword
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+  getFirestore, collection, doc, setDoc, getDocs, getDoc,
+  query, where, orderBy, serverTimestamp, Timestamp, updateDoc
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getStorage, ref, uploadBytes, getDownloadURL }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
+
+/* ======================================================
+   إعدادات Firebase
+====================================================== */
+const app  = initializeApp({
+  apiKey:            "AIzaSyA73TM38f4AiHfucqU5MXG6SPTcwj01QlQ",
+  authDomain:        "kimocono-69846.firebaseapp.com",
+  projectId:         "kimocono-69846",
+  storageBucket:     "kimocono-69846.firebasestorage.app",
+  messagingSenderId: "596370075961",
+  appId:             "1:596370075961:web:c1587382d39436d3bfb8e8"
+});
+const auth    = getAuth(app);
+const db      = getFirestore(app);
+const storage = getStorage(app);
+
+/* ======================================================
+   الثوابت
+====================================================== */
+const ADMIN_EMAIL = "hany@gmail.com";
+
+/* ======================================================
+   الحالة
+====================================================== */
+let adminPassword = "";   // يُحفظ في الذاكرة فقط لإعادة الدخول بعد إنشاء الموظف
+
+/* ======================================================
+   دوال مساعدة
+====================================================== */
+function showMsg(id, text, type) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = text; el.className = `msg msg-${type}`; el.style.display = 'block';
+  setTimeout(() => { el.style.display = 'none'; }, 6000);
+}
+function setBtn(id, disabled, label) {
+  const b = document.getElementById(id);
+  if (!b) return; b.disabled = disabled; if (label) b.textContent = label;
+}
+function loader(show, text = 'جاري المعالجة...') {
+  document.getElementById('loader').style.display = show ? 'flex' : 'none';
+  document.getElementById('loader-text').textContent = text;
+}
+function todayStart() {
+  const d = new Date();
+  return Timestamp.fromDate(new Date(d.getFullYear(), d.getMonth(), d.getDate()));
+}
+
+/* ======================================================
+   التبديل بين التبات
+====================================================== */
+window.switchTab = (tab) => {
+  ['attendance','employees'].forEach(t => {
+    document.getElementById(`tab-${t}`).classList.toggle('active', t === tab);
+    document.getElementById(`nav-${t}`).classList.toggle('active', t === tab);
+  });
+  const titles = {
+    attendance: '📋 سجلات الحضور والانصراف',
+    employees:  '👥 إدارة الموظفين'
+  };
+  document.getElementById('topbar-title').textContent = titles[tab];
+};
+
+/* ======================================================
+   مراقبة حالة الدخول
+====================================================== */
+onAuthStateChanged(auth, async user => {
+  if (user && user.email === ADMIN_EMAIL) {
+    document.getElementById('login-page').style.display  = 'none';
+    document.getElementById('dashboard').style.display   = 'block';
+    await Promise.all([loadAttendance(), loadEmployees(), loadStats()]);
+  } else if (user) {
+    await signOut(auth);
+    showMsg('login-msg', '🚫 هذه اللوحة للمدير فقط.', 'error');
+  } else {
+    document.getElementById('login-page').style.display  = 'flex';
+    document.getElementById('dashboard').style.display   = 'none';
+  }
+});
+
+/* ======================================================
+   تسجيل الدخول
+====================================================== */
+document.getElementById('login-btn').addEventListener('click', async () => {
+  const email = document.getElementById('a-email').value.trim();
+  const pass  = document.getElementById('a-pass').value;
+  if (!email || !pass) { showMsg('login-msg', 'أدخل البريد وكلمة المرور.', 'error'); return; }
+  setBtn('login-btn', true, '⏳ جاري التحقق...');
+  try {
+    await signInWithEmailAndPassword(auth, email, pass);
+    adminPassword = pass;   // احفظ كلمة المرور في الذاكرة
+  } catch (err) {
+    const m = {
+      'auth/invalid-credential': 'البريد أو كلمة المرور غير صحيحة.',
+      'auth/too-many-requests':  'تجاوزت عدد المحاولات. حاول لاحقاً.'
+    };
+    showMsg('login-msg', m[err.code] || err.message, 'error');
+    setBtn('login-btn', false, '🔑 دخول المدير');
+  }
+});
+
+document.getElementById('logout-btn').addEventListener('click', () => {
+  adminPassword = "";
+  signOut(auth);
+});
+
+/* ======================================================
+   تحميل إحصائيات اليوم
+====================================================== */
+async function loadStats() {
+  try {
+    const attSnap  = await getDocs(query(collection(db,'attendance'), where('timestamp','>=',todayStart()), where('type','==','check-in')));
+    const empSnap  = await getDocs(collection(db,'employees'));
+    const recs     = attSnap.docs.map(d => d.data());
+    document.getElementById('s-total').textContent = recs.length;
+    document.getElementById('s-drv').textContent   = recs.filter(r => r.userRole==='driver').length;
+    document.getElementById('s-rep').textContent   = recs.filter(r => r.userRole==='representative').length;
+    document.getElementById('s-emp').textContent   = empSnap.size;
+    document.getElementById('last-update').textContent = new Date().toLocaleTimeString('ar-EG');
+  } catch {}
+}
+
+/* ======================================================
+   تحميل سجلات الحضور
+====================================================== */
+async function loadAttendance(filters = {}) {
+  loader(true, 'جاري تحميل السجلات...');
+  try {
+    const constraints = [orderBy('timestamp','desc')];
+    if (filters.role) constraints.push(where('userRole','==', filters.role));
+    if (filters.type) constraints.push(where('type','==', filters.type));
+    if (filters.date) {
+      const d = new Date(filters.date);
+      constraints.push(where('timestamp','>=', Timestamp.fromDate(new Date(d.getFullYear(),d.getMonth(),d.getDate(),0,0,0))));
+      constraints.push(where('timestamp','<=', Timestamp.fromDate(new Date(d.getFullYear(),d.getMonth(),d.getDate(),23,59,59))));
+    }
+    const snap = await getDocs(query(collection(db,'attendance'), ...constraints));
+    const records = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderAttendance(records);
+  } catch (err) {
+    showMsg('msg-att', '❌ خطأ: ' + err.message, 'error');
+  } finally { loader(false); }
+}
+
+function renderAttendance(records) {
+  const grid   = document.getElementById('records-grid');
+  const empty  = document.getElementById('att-empty');
+  const count  = document.getElementById('att-count');
+  count.textContent = `${records.length} سجل`;
+  if (!records.length) { grid.innerHTML = ''; empty.style.display = 'flex'; return; }
+  empty.style.display = 'none';
+  const typeLbl = t => t === 'check-in' ? '🟢 حضور' : '🔴 انصراف';
+  const roleLbl = r => r === 'driver' ? '🚗 سائق' : '📋 مندوب';
+  const roleCls = r => r === 'driver' ? 'badge-driver' : 'badge-rep';
+  grid.innerHTML = records.map(r => {
+    const time = r.timestamp?.toDate().toLocaleString('ar-EG', { timeZone: 'Africa/Cairo' }) || '...';
+    return `
+      <div class="rec-card">
+        <div class="rec-img-wrap">
+          <img class="rec-img" src="${r.imageUrl}" alt="صورة ${r.userName}" loading="lazy"
+               onclick="openImg('${r.imageUrl}','${r.userName}')" />
+          <span class="rec-type-badge ${r.type==='check-in'?'badge-in':'badge-out'}">${typeLbl(r.type)}</span>
+        </div>
+        <div class="rec-body">
+          <div class="rec-name">${r.userName}</div>
+          <span class="badge ${roleCls(r.userRole)}">${roleLbl(r.userRole)}</span>
+          <div class="rec-meta">🕐 ${time}</div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+/* ======================================================
+   Filters
+====================================================== */
+['f-role','f-type','f-date'].forEach(id => {
+  document.getElementById(id).addEventListener('change', applyFilters);
+});
+document.getElementById('clear-filters').addEventListener('click', () => {
+  ['f-role','f-type','f-date'].forEach(id => document.getElementById(id).value = '');
+  loadAttendance();
+});
+function applyFilters() {
+  loadAttendance({
+    role: document.getElementById('f-role').value,
+    type: document.getElementById('f-type').value,
+    date: document.getElementById('f-date').value
+  });
+}
+document.getElementById('refresh-btn').addEventListener('click', async () => {
+  await Promise.all([loadAttendance(), loadEmployees(), loadStats()]);
+});
+
+/* ======================================================
+   تحميل قائمة الموظفين
+====================================================== */
+async function loadEmployees() {
+  try {
+    const snap  = await getDocs(collection(db,'employees'));
+    const emps  = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderEmployees(emps);
+    document.getElementById('s-emp').textContent = emps.length;
+  } catch (err) {
+    showMsg('msg-emp','❌ خطأ في تحميل الموظفين: '+err.message,'error');
+  }
+}
+
+function renderEmployees(emps) {
+  const tbody = document.getElementById('emp-tbody');
+  const empty = document.getElementById('emp-empty');
+  const table = document.getElementById('emp-table');
+
+  if (!emps.length) {
+    table.style.display = 'none'; empty.style.display = 'flex'; return;
+  }
+  table.style.display = ''; empty.style.display = 'none';
+
+  const roleLbl = r => r === 'driver' ? '🚗 سائق' : '📋 مندوب';
+  const roleCls = r => r === 'driver' ? 'badge-driver' : 'badge-rep';
+
+  tbody.innerHTML = emps.map((e, i) => `
+    <tr>
+      <td style="color:var(--text-3);font-size:0.85rem;">${i+1}</td>
+      <td><strong>${e.name || '—'}</strong></td>
+      <td style="color:var(--text-2);">${e.email || '—'}</td>
+      <td><span class="badge ${roleCls(e.role)}">${roleLbl(e.role)}</span></td>
+      <td style="color:var(--text-2);">${e.phone || '—'}</td>
+      <td>
+        <span class="badge ${e.isActive !== false ? 'badge-on' : 'badge-off'}">
+          ${e.isActive !== false ? '✅ فعّال' : '❌ موقوف'}
+        </span>
+      </td>
+      <td>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+          <button class="btn btn-ghost btn-sm" onclick="toggleEmpStatus('${e.id}', ${e.isActive !== false})">
+            ${e.isActive !== false ? '⛔ إيقاف' : '✅ تفعيل'}
+          </button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+/* ======================================================
+   إيقاف / تفعيل موظف
+====================================================== */
+window.toggleEmpStatus = async (empId, currentActive) => {
+  loader(true, 'جاري التحديث...');
+  try {
+    await updateDoc(doc(db,'employees', empId), { isActive: !currentActive });
+    showMsg('msg-emp', currentActive ? '⛔ تم إيقاف الموظف' : '✅ تم تفعيل الموظف', 'success');
+    await loadEmployees();
+  } catch (err) {
+    showMsg('msg-emp', '❌ ' + err.message, 'error');
+  } finally { loader(false); }
+};
+
+/* ======================================================
+   Modal: إضافة موظف
+====================================================== */
+document.getElementById('open-add-emp').addEventListener('click', () => {
+  document.getElementById('add-emp-modal').classList.add('open');
+});
+document.getElementById('close-add-emp').addEventListener('click', closeAddModal);
+document.getElementById('cancel-add-emp').addEventListener('click', closeAddModal);
+document.getElementById('add-emp-modal').addEventListener('click', e => {
+  if (e.target.id === 'add-emp-modal') closeAddModal();
+});
+function closeAddModal() {
+  document.getElementById('add-emp-modal').classList.remove('open');
+  ['emp-name','emp-phone','emp-email','emp-pass'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('add-emp-msg').style.display = 'none';
+}
+
+/* ======================================================
+   إنشاء حساب موظف جديد
+   الخطوات:
+   1. Validate المدخلات
+   2. createUserWithEmailAndPassword (هيعمل Sign-in للموظف تلقائياً)
+   3. اكتب بيانات الموظف في Firestore
+   4. أعد تسجيل دخول الأدمين فوراً
+====================================================== */
+document.getElementById('save-emp-btn').addEventListener('click', async () => {
+  const name  = document.getElementById('emp-name').value.trim();
+  const phone = document.getElementById('emp-phone').value.trim();
+  const email = document.getElementById('emp-email').value.trim();
+  const pass  = document.getElementById('emp-pass').value.trim();
+  const role  = document.getElementById('emp-role').value;
+
+  // Validation
+  if (!name)  { showMsg('add-emp-msg','⚠️ الاسم مطلوب.','error'); return; }
+  if (!email) { showMsg('add-emp-msg','⚠️ البريد الإلكتروني مطلوب.','error'); return; }
+  if (!pass || pass.length < 6) { showMsg('add-emp-msg','⚠️ كلمة المرور 6 أحرف على الأقل.','error'); return; }
+  if (!adminPassword) {
+    showMsg('add-emp-msg','⚠️ يجب تسجيل دخول المدير من جديد لإنشاء حساب.','error'); return;
+  }
+
+  setBtn('save-emp-btn', true, '⏳ جاري الإنشاء...');
+  loader(true, 'جاري إنشاء حساب الموظف...');
+
+  try {
+    // الخطوة 1: إنشاء حساب Firebase Auth للموظف
+    const cred = await createUserWithEmailAndPassword(auth, email, pass);
+    const uid  = cred.user.uid;
+
+    // الخطوة 2: حفظ بيانات الموظف في Firestore
+    await setDoc(doc(db, 'employees', uid), {
+      name,
+      email,
+      phone:     phone || '',
+      role,
+      isActive:  true,
+      createdAt: serverTimestamp()
+    });
+
+    // الخطوة 3: إعادة تسجيل دخول الأدمين فوراً
+    loader(true, 'جاري إعادة تسجيل دخول المدير...');
+    await signInWithEmailAndPassword(auth, ADMIN_EMAIL, adminPassword);
+
+    // ✅ نجاح
+    showMsg('add-emp-msg', `✅ تم إنشاء حساب "${name}" بنجاح!`, 'success');
+    setBtn('save-emp-btn', false, '💾 إنشاء الحساب');
+
+    // تحديث القائمة والإحصائيات
+    await Promise.all([loadEmployees(), loadStats()]);
+
+    // إغلاق المودال بعد ثانيتين
+    setTimeout(closeAddModal, 2000);
+
+  } catch (err) {
+    const m = {
+      'auth/email-already-in-use': '❌ هذا البريد مسجّل بالفعل.',
+      'auth/invalid-email':        '❌ صيغة البريد غير صحيحة.',
+      'auth/weak-password':        '❌ كلمة المرور ضعيفة جداً (6 أحرف على الأقل).'
+    };
+    showMsg('add-emp-msg', m[err.code] || '❌ ' + err.message, 'error');
+    setBtn('save-emp-btn', false, '💾 إنشاء الحساب');
+
+    // إذا تم إنشاء الموظف لكن فشل إعادة الدخول، أعد المحاولة
+    if (err.code === 'auth/invalid-credential' || err.message.includes('re-auth')) {
+      showMsg('add-emp-msg', '⚠️ الموظف تم إنشاؤه. أعد تسجيل دخولك كمدير.', 'error');
+    }
+  } finally { loader(false); }
+});
+
+/* ======================================================
+   Image Modal
+====================================================== */
+window.openImg = (src, name) => {
+  document.getElementById('img-modal-src').src = src;
+  document.getElementById('img-modal-name').textContent = name;
+  document.getElementById('img-modal').classList.add('open');
+};
+document.getElementById('img-close').addEventListener('click', () => {
+  document.getElementById('img-modal').classList.remove('open');
+});
+document.getElementById('img-modal').addEventListener('click', e => {
+  if (e.target.id === 'img-modal') document.getElementById('img-modal').classList.remove('open');
+});
+
+</script>
+</body>
+</html>

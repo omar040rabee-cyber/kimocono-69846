@@ -1,0 +1,23 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // الموظفين: أي مستخدم مسجل دخول يمكنه القراءة (لكي يتمكن الموظف من قراءة بياناته والأدمن من قراءة الكل)
+    // الأدمن فقط يمكنه الكتابة
+    match /employees/{userId} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.token.email == 'hany@gmail.com';
+    }
+
+    // سجلات الحضور: أي مستخدم مسجل دخول يمكنه القراءة والكتابة
+    match /attendance/{recordId} {
+      allow read, write: if request.auth != null;
+    }
+
+    // الإعدادات (وقت الحضور): مفتوحة للقراءة للجميع، والكتابة للأدمن فقط
+    match /settings/{docId} {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.token.email == 'hany@gmail.com';
+    }
+  }
+}
